@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Focus Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+
+<style>
+*{
+ box-sizing:border-box;
+ -webkit-tap-highlight-color:transparent;
+ transition:background 0.9s ease, color 0.6s ease, box-shadow 0.6s ease;
+}
+
+body{
+ margin:0;
+ font-family:'Poppins',sans-serif;
+ min-height:100vh;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+ background:linear-gradient(135deg,#ffe6f0,#ffd6e8);
+}
+body.dark{
+ background:linear-gradient(135deg,#0f172a,#1e293b);
+ color:white;
+}
+
+.container{
+ width:100%;
+ max-width:700px;
+ padding:22px 18px 18px;
+ position:relative;
+}
+
+/* THEME BUTTON */
+.toggle{
+ position:absolute;
+ top:-18px; /* dengeli yukarı */
+ left:50%;
+ transform:translateX(-50%);
+ font-size:22px;
+ cursor:pointer;
+ padding:10px 14px;
+ border-radius:999px;
+ background:rgba(255,255,255,0.5);
+ backdrop-filter:blur(10px);
+ box-shadow:0 5px 20px rgba(0,0,0,0.15);
+ transition:all 0.4s ease;
+}
+
+body.dark .toggle{
+ background:rgba(255,255,255,0.08);
+}
+
+.toggle.spin{
+ transform:translateX(-50%) rotate(360deg) scale(1.15);
+}
+
+/* CARD */
+.card{
+ width:100%;
+ background:rgba(255,255,255,0.6);
+ backdrop-filter:blur(12px);
+ border-radius:25px;
+ padding:26px;
+ text-align:center;
+ box-shadow:0 10px 30px rgba(0,0,0,0.15);
+ transition:all 0.9s ease;
+}
+body.dark .card{
+ background:rgba(255,255,255,0.05);
+}
+
+/* NAV */
+.nav{
+ display:flex;
+ gap:10px;
+ justify-content:center;
+ margin:15px 0;
+}
+.nav button{
+ flex:1;
+}
+
+/* TIME */
+.time{
+ font-size:clamp(2.5rem,6vw,3.5rem);
+ font-weight:600;
+ letter-spacing:2px;
+ margin:18px 0;
+ display:flex;
+ justify-content:center;
+ align-items:baseline;
+ gap:6px;
+}
+
+.ms{
+ font-size:1.1rem;
+ opacity:0.6;
+ width:40px;
+}
+
+/* BUTTONS */
+.buttons{
+ display:grid;
+ grid-template-columns:1fr 1fr 1fr;
+ gap:10px;
+}
+
+button{
+ padding:13px;
+ border:none;
+ border-radius:14px;
+ font-size:0.95rem;
+ cursor:pointer;
+ background:#ff6fa5;
+ color:white;
+ transition:all 0.3s ease;
+}
+
+body.dark button{
+ background:#7c8cff;
+}
+
+button:active{
+ transform:scale(0.93);
+ opacity:0.8;
+}
+
+button:hover{
+ transform:translateY(-2px);
+ box-shadow:0 5px 15px rgba(0,0,0,0.2);
+}
+
+/* INPUT */
+input{
+ width:100%;
+ padding:13px;
+ margin:6px 0;
+ border-radius:12px;
+ border:none;
+ font-size:16px;
+ text-align:center;
+ outline:none;
+}
+
+/* LAPS */
+.laps{
+ margin-top:15px;
+ max-height:150px;
+ overflow:auto;
+ text-align:left;
+}
+.lap{
+ padding:6px;
+ border-bottom:1px solid rgba(0,0,0,0.1);
+ font-size:0.9rem;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+.del{
+ cursor:pointer;
+ margin-left:8px;
+}
+
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="toggle" onclick="toggleTheme()" id="themeIcon">☀️</div>
+
+<div class="nav">
+<button onclick="showPage('sw')">Stopwatch</button>
+<button onclick="showPage('tm')">Timer</button>
+</div>
+
+<div id="swPage" class="card">
+<h2>Stopwatch</h2>
+
+<div class="time">
+<span id="mainTime">00:00:00</span>
+<span class="ms" id="ms">00</span>
+</div>
+
+<div class="buttons">
+<button onclick="toggleSW()" id="swBtn">Start</button>
+<button onclick="resetSW()">Reset</button>
+<button onclick="lapSW()">Lap</button>
+</div>
+
+<div class="laps" id="laps"></div>
+</div>
+
+<div id="tmPage" class="card hidden">
+<h2>Timer</h2>
+
+<input id="min" type="number" placeholder="Minutes" inputmode="numeric">
+<input id="sec" type="number" placeholder="Seconds" inputmode="numeric">
+
+<div class="time">
+<span id="tMain">00:00</span>
+<span class="ms" id="tMs">00</span>
+</div>
+
+<div class="buttons">
+<button onclick="toggleTimer()" id="tBtn">Start</button>
+<button onclick="resetTimer()">Reset</button>
+<button onclick="lapTimer()">Lap</button>
+</div>
+
+<div class="laps" id="tLaps"></div>
+</div>
+
+</div>
+
+<script>
+// STOPWATCH
+let time=0,ms=0,interval,running=false,laps=[];
+function formatMain(t){
+ let h=Math.floor(t/3600);
+ let m=Math.floor((t%3600)/60);
+ let s=t%60;
+ return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+}
+function toggleSW(){
+ if(!running){
+  interval=setInterval(()=>{
+    ms++;
+    if(ms>=100){ms=0;time++;mainTime.textContent=formatMain(time);} 
+    msEl.textContent=ms.toString().padStart(2,'0');
+  },10);
+  running=true; swBtn.textContent="Stop";
+ }else{
+  clearInterval(interval); running=false; swBtn.textContent="Start";
+ }
+}
+function resetSW(){
+ clearInterval(interval); running=false; time=0; ms=0;
+ mainTime.textContent='00:00:00'; msEl.textContent='00'; swBtn.textContent="Start";
+}
+function lapSW(){
+ if(time===0 && ms===0) return;
+ laps.push(`${formatMain(time)}.${ms.toString().padStart(2,'0')}`);
+ renderLaps();
+}
+function renderLaps(){
+ lapsEl.innerHTML='';
+ laps.forEach((l,i)=>{
+  let d=document.createElement('div'); d.className='lap';
+  d.innerHTML=`Lap ${i+1} <span>${l} <span class="del" onclick="deleteLap(${i})">🗑️</span></span>`;
+  lapsEl.appendChild(d);
+ });
+}
+function deleteLap(i){
+ laps.splice(i,1);
+ renderLaps();
+}
+
+// TIMER
+let tInterval,tRunning=false,totalMs=0,tLaps=[];
+function toggleTimer(){
+ if(!tRunning){
+  min.disabled = true;
+  sec.disabled = true;
+
+  totalMs = totalMs || (((parseInt(min.value)||0)*60+(parseInt(sec.value)||0))*100);
+
+  tInterval=setInterval(()=>{
+    if(totalMs<=0){
+      clearInterval(tInterval);
+      tRunning=false;
+      tBtn.textContent='Start';
+      min.disabled = false;
+      sec.disabled = false;
+      alert("Time's up ❤️ take a break");
+      return;
+    }
+
+    totalMs--;
+    let totalSec=Math.floor(totalMs/100);
+    let m=Math.floor(totalSec/60);
+    let s=totalSec%60;
+
+    tMain.textContent=`${m}:${s.toString().padStart(2,'0')}`;
+    tMs.textContent=(totalMs%100).toString().padStart(2,'0');
+  },10);
+
+  tRunning=true; tBtn.textContent='Stop';
+
+ }else{
+  clearInterval(tInterval);
+  tRunning=false;
+  tBtn.textContent='Start';
+  min.disabled = false;
+  sec.disabled = false;
+ }
+}
+
+function resetTimer(){
+ clearInterval(tInterval);
+ tRunning=false;
+ totalMs=0;
+ tBtn.textContent='Start';
+ tMain.textContent='00:00';
+ tMs.textContent='00';
+ min.disabled = false;
+ sec.disabled = false;
+}
+
+function lapTimer(){
+ if(totalMs <= 0) return;
+
+ let totalSec = Math.floor(totalMs/100);
+ let m = Math.floor(totalSec/60);
+ let s = totalSec % 60;
+ let msVal = (totalMs % 100).toString().padStart(2,'0');
+
+ tLaps.push(`${m}:${s.toString().padStart(2,'0')}.${msVal}`);
+ renderTLaps();
+}
+
+function renderTLaps(){
+ tLapsEl.innerHTML='';
+ tLaps.forEach((l,i)=>{
+  let d=document.createElement('div');
+  d.className='lap';
+  d.innerHTML=`Lap ${i+1} <span>${l} <span class="del" onclick="deleteTLap(${i})">🗑️</span></span>`;
+  tLapsEl.appendChild(d);
+ });
+}
+
+function deleteTLap(i){
+ tLaps.splice(i,1);
+ renderTLaps();
+}
+
+// NAV
+function showPage(p){
+ swPage.classList.add('hidden'); tmPage.classList.add('hidden');
+ if(p==='sw') swPage.classList.remove('hidden');
+ if(p==='tm') tmPage.classList.remove('hidden');
+}
+
+// THEME
+function toggleTheme(){
+ document.body.classList.toggle('dark');
+ themeIcon.classList.add("spin");
+ setTimeout(()=>{themeIcon.classList.remove("spin");},500);
+ themeIcon.textContent = document.body.classList.contains('dark') ? '🌙' : '☀️';
+}
+
+// refs
+const mainTime=document.getElementById('mainTime');
+const msEl=document.getElementById('ms');
+const lapsEl=document.getElementById('laps');
+const tLapsEl=document.getElementById('tLaps');
+</script>
+
+</body>
+</html>
